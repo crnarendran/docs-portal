@@ -1,16 +1,10 @@
 import { cache } from 'react';
-import { getFirestore, QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import { getFirestore, type DocumentData } from 'firebase-admin/firestore';
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { isPublicDoc } from './visibility';
+import { createDocsSource } from './docsSnapshot.mjs';
 
-// Ensure Firebase Admin is initialized
-if (getApps().length === 0) {
-  initializeApp({
-    projectId: process.env.FIREBASE_PROJECT_ID || 'docs-portal-staging'
-  });
-}
-
-const db = getFirestore();
+const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'docs-portal-staging';
 
 // Collection names. `portal_docs` holds promoted (staging/prod) content and is
 // the source of truth for default rendering. `portal_docs_dev` holds the dev
@@ -41,8 +35,7 @@ export interface Doc {
   content: string;
 }
 
-const mapDoc = (docSnap: QueryDocumentSnapshot): Doc => {
-  const data = docSnap.data();
+const mapDoc = (data: DocumentData): Doc => {
   const rawMeta = data.meta || {};
   // Computed from the RAW frontmatter, before any defaulting below — see
   // isPublicDoc for why this can't be re-derived from a coerced/defaulted
@@ -58,9 +51,7 @@ const mapDoc = (docSnap: QueryDocumentSnapshot): Doc => {
       ...rawMeta,
       project: data.project || 'sanjeev-ai',
       isPublic,
-      date: typeof rawMeta.date?.toDate === 'function'
-        ? rawMeta.date.toDate().toISOString()
-        : rawMeta.date
+      date: rawMeta.date
     },
     // DP-10: a protected doc's text never enters the build at all — there is
     // no client-side check that can withhold it once it's in a static file.
@@ -68,15 +59,24 @@ const mapDoc = (docSnap: QueryDocumentSnapshot): Doc => {
   };
 };
 
-// Reads are wrapped in React.cache so a single build (generateStaticParams
-// plus one render per page) hits each Firestore collection once, not once per
-// route. Firestore .get() is not fetch, so it isn't memoized automatically.
-const readCollection = cache(async (collection: string): Promise<Doc[]> => {
-  const snapshot = await db.collection(collection).get();
-  const docs: Doc[] = [];
-  snapshot.forEach(docSnap => docs.push(mapDoc(docSnap)));
-  return docs;
+// DP-23: `next build` gets its docs from .cache/docs-snapshot.json and never
+// from Firestore; only `next dev` without a snapshot reads it, and logs that.
+// This is the one place under src/ allowed to use the Admin SDK (DP-24).
+const source = createDocsSource({
+  root: process.cwd(),
+  projectId: PROJECT_ID,
+  isBuild: process.env.NODE_ENV === 'production',
+  readLive: async (collection) => {
+    if (getApps().length === 0) initializeApp({ projectId: PROJECT_ID });
+    const result = await getFirestore().collection(collection).get();
+    return result.docs.map(d => d.data());
+  },
 });
+
+// React.cache only shares a result within ONE render; it does not make a build
+// read once (see ./docsSnapshot.mjs, which does).
+const readCollection = cache(async (collection: string): Promise<Doc[]> =>
+  (await source(collection)).map(mapDoc));
 
 // In Next.js App Router, this runs at build time (and during dev).
 // `portal_docs` is the source of truth for default (staging/prod) content.

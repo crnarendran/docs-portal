@@ -17,6 +17,10 @@
 /.next/
 /out/
 
+# DP-23: the build's docs snapshot (scripts/snapshot-docs.mjs) — never commit
+# it, publish it, or upload it as a CI artifact or cache
+/.cache/
+
 # production
 /build
 
