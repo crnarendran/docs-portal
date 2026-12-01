@@ -55,8 +55,9 @@ test.describe('RBAC and Admin Screen E2E', () => {
       password: 'password123',
     });
 
-    // The Cloud Function only auto-grants admin to crnarendran@gmail.com.
-    // For E2E tests, we must manually set the claim for our test admin user.
+    // The Cloud Function only auto-grants admin to addresses listed in
+    // portal_config/bootstrap (e.g. owner@example.com; see dp26 spec). This
+    // admin is not listed, so we set the claim by hand.
     await auth.setCustomUserClaims(adminUser.uid, { admin: true });
 
     // Seed Firestore with user roles/permissions. sanjeev-ai is always
