@@ -3,10 +3,11 @@
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams, useParams } from 'next/navigation';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/firebase';
 import { isPublicDoc } from '@/lib/visibility';
+import { loadProtectedLinks, sidebarAuthKey, type DocFilter, type IndexReaders } from '@/lib/sidebarIndex';
 
 export interface SidebarLink {
   slug: string;
@@ -24,6 +25,26 @@ const PREFERRED_GROUP_ORDER = [
   'General Support', 'Troubleshooting', 'Contact & Feedback',
   'Architecture Decisions', 'Operations', 'Planning', 'Backlog Detail', 'Testing', 'Framework'
 ];
+
+// The Firestore reads behind loadProtectedLinks (DP-25). portal_index and
+// portal_docs have the same read rule.
+const listing = (filter: DocFilter) => {
+  const docs = collection(db, 'portal_docs');
+  if (!filter) return docs;
+  if ('equals' in filter) return query(docs, where('project', '==', filter.equals));
+  if ('notIn' in filter) return query(docs, where('project', 'not-in', filter.notIn));
+  return query(
+    docs,
+    ...(filter.after === undefined ? [] : [where('project', '>', filter.after)]),
+    ...(filter.before === undefined ? [] : [where('project', '<', filter.before)])
+  );
+};
+
+const indexReaders: IndexReaders = {
+  getIndex: async (project) => (await getDoc(doc(db, 'portal_index', project))).data() ?? null,
+  listIndexes: async () => (await getDocs(collection(db, 'portal_index'))).docs.map((d) => d.data()),
+  listDocs: async (filter) => (await getDocs(listing(filter))).docs.map((d) => d.data()),
+};
 
 // Projects that have any dev-preview content (portal_docs_dev), derived at
 // build time in layout.tsx and passed down. Selecting Dev for a project not in
@@ -47,7 +68,7 @@ export function Sidebar({
   isCollapsed?: boolean;
   onToggle?: () => void;
 }) {
-  const { user, isAdmin, accessibleProjects, logout } = useAuth();
+  const { user, loading: authLoading, isAdmin, accessibleProjects, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -57,63 +78,59 @@ export function Sidebar({
 
   // DP-11: protected docs' titles are fetched here, after sign-in, under
   // Firestore's existing rules (isSignedIn() && hasProjectAccess) — never
-  // baked into the static build. sanjeev-ai is always queried because the
+  // baked into the static build. sanjeev-ai is always listed because the
   // rules grant it to any signed-in user regardless of accessibleProjects
-  // (firestore.rules hasProjectAccess). Admin / '*' queries the whole
-  // collection once; everyone else queries per accessible project, which
-  // the rules can verify per query — a project the user does NOT have
-  // (stale grant, race on first sign-in) makes that one query fail, which is
-  // caught and skipped rather than breaking the rest of the sidebar.
+  // (firestore.rules hasProjectAccess). Admin / '*' lists every project;
+  // everyone else is listed per accessible project, which the rules can
+  // verify per read — a project the user does NOT have (stale grant, race on
+  // first sign-in) fails on its own, and is skipped rather than breaking the
+  // rest of the sidebar. DP-25: the titles come from portal_index, one small
+  // doc per project (see lib/sidebarIndex).
   // Scoped to portal_docs (staging) only, matching links — dev-only docs
   // were already outside the sidebar before this change.
   const [protectedLinks, setProtectedLinks] = useState<SidebarLink[]>([]);
 
+  // DP-25: while auth is loading the user is set but portal_users has not been
+  // read, so isAdmin and the grants are not yet true. Listing then, and again
+  // a moment later, doubled every sign-in's reads. The key also keeps a
+  // repeated portal_users snapshot with the same grants from re-listing.
+  const signedIn = !!user;
+  const authKey = user && !authLoading ? sidebarAuthKey(user.uid, isAdmin, accessibleProjects) : null;
+
   useEffect(() => {
-    if (!user) {
+    if (!signedIn) {
       setProtectedLinks([]);
       return;
     }
+    if (!authKey) return;
 
     let cancelled = false;
+    const [, admin, granted]: [string, boolean, string[]] = JSON.parse(authKey);
 
-    (async () => {
-      const unrestricted = isAdmin || accessibleProjects.includes('*');
-      const projects: (string | null)[] = unrestricted
-        ? [null]
-        : Array.from(new Set(['sanjeev-ai', ...accessibleProjects]));
-
-      const results: SidebarLink[] = [];
-      for (const project of projects) {
-        try {
-          const q = project
-            ? query(collection(db, 'portal_docs'), where('project', '==', project))
-            : collection(db, 'portal_docs');
-          const snap = await getDocs(q);
-          snap.forEach((docSnap) => {
-            const data = docSnap.data();
-            if (isPublicDoc(data.meta)) return; // already in the static `links`
-            results.push({
-              slug: data.slug,
-              project: data.project || 'sanjeev-ai',
-              title: data.meta?.title || data.slug,
-              section: data.meta?.section,
-              category: data.meta?.category,
-            });
-          });
-        } catch (e) {
-          console.error('[Sidebar] protected doc listing failed for project', project, e);
-        }
+    loadProtectedLinks(
+      {
+        unrestricted: admin || granted.includes('*'),
+        projects: Array.from(new Set(['sanjeev-ai', ...granted])),
+      },
+      indexReaders,
+      {
+        isPublic: isPublicDoc,
+        onError: (project, e) => console.error('[Sidebar] protected doc listing failed for project', project, e),
       }
-
-      if (!cancelled) setProtectedLinks(results);
-    })();
+    ).then((results) => {
+      if (cancelled) return;
+      console.log(`[Sidebar] protected listing: ${results.length} link(s)`);
+      setProtectedLinks(results);
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [user, isAdmin, accessibleProjects]);
+  }, [signedIn, authKey]);
 
-  const allLinks = links.concat(protectedLinks);
+  // A doc made public since its index was written is in both lists.
+  const publicKeys = new Set(links.map((l) => `${l.project || 'sanjeev-ai'}/${l.slug}`));
+  const allLinks = links.concat(protectedLinks.filter((l) => !publicKeys.has(`${l.project}/${l.slug}`)));
   // DP-16: the project selector's option list. publicProjects is always
   // offered (baked at build time, safe for anyone). Protected projects come
   // from protectedLinks — already scoped to what THIS user can read, since

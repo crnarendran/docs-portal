@@ -45,5 +45,12 @@ service cloud.firestore {
       allow read: if isSignedIn() && hasProjectAccess(resource.data.project);
       allow write: if false; // Only Admin SDK can write
     }
+
+    // DP-25: one doc per project listing its protected docs' titles for the
+    // sidebar. Titles are as private as the docs, so the same read condition.
+    match /portal_index/{project} {
+      allow read: if isSignedIn() && hasProjectAccess(resource.data.project);
+      allow write: if false; // Only Admin SDK can write
+    }
   }
 }
