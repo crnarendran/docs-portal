@@ -85,15 +85,17 @@ export function loadSnapshot(root) {
     if (e.code === 'ENOENT') return null;
     throw e;
   }
+  let parsed;
   try {
-    const parsed = JSON.parse(text);
-    if (!COLLECTIONS.every((name) => Array.isArray(parsed.collections?.[name]))) {
-      throw new Error('a collection is missing');
-    }
-    return parsed;
-  } catch (e) {
-    throw new Error(`unreadable docs snapshot ${file}: ${e.message}`);
+    parsed = JSON.parse(text);
+  } catch {
+    // not the parser's message: it quotes the file, and build logs are public
+    throw new Error(`unreadable docs snapshot ${file}: not valid JSON`);
   }
+  if (!COLLECTIONS.every((name) => Array.isArray(parsed?.collections?.[name]))) {
+    throw new Error(`unreadable docs snapshot ${file}: a collection is missing`);
+  }
+  return parsed;
 }
 
 /**

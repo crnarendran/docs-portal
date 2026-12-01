@@ -32,7 +32,8 @@ const name = path.basename(paths.snapshot);
 for (const dir of ['out', 'public']) {
   if (!existsSync(path.join(root, dir))) continue;
   const copy = readdirSync(path.join(root, dir), { recursive: true }).find((f) => path.basename(String(f)) === name);
-  if (copy) fail(`${dir}/${copy} is published: ${name} holds docs data and must stay in .cache/`);
+  // the folder is not printed: under out/ it is a doc's route (DP-12b)
+  if (copy) fail(`a copy of ${name} is published under ${dir}/: it holds docs data and must stay in .cache/`);
 }
 
 rmSync(paths.snapshot);

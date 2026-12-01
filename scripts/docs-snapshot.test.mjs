@@ -217,7 +217,7 @@ for (const dir of ['out', 'public']) {
 
 test('npm run build snapshots before next build and checks after it', () => {
   const { scripts } = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(scripts.build, 'node scripts/snapshot-docs.mjs && next build && node scripts/assert-no-build-reads.mjs');
+  assert.equal(scripts.build, 'node scripts/snapshot-docs.mjs && node scripts/next-build.mjs && node scripts/assert-no-build-reads.mjs');
 });
 
 test('.cache/ is gitignored', () => {

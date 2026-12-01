@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COLLECTIONS, buildSnapshot, writeSnapshot } from '../src/lib/docsSnapshot.mjs';
 import { buildPortalIndexes, syncPortalIndexes } from './portal-index.mjs';
+import { describeError } from './public-log.mjs';
 
 const DEPLOY_WORKFLOWS = ['Deploy (Staging)', 'Deploy (Prod)'];
 
@@ -59,7 +60,8 @@ async function main() {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   main().catch((err) => {
-    console.error('snapshot-docs: FAILED —', err);
+    // not the error object: Firestore errors can name documents (DP-12b)
+    console.error(`snapshot-docs: FAILED — ${describeError(err)}`);
     process.exit(1);
   });
 }
