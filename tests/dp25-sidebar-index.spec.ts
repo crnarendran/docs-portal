@@ -69,12 +69,24 @@ for (const [who, email] of [
 }
 
 test('the sidebar lists once per full page load, after auth has settled', async ({ page }) => {
-  await signIn(page, 'dp25-granted@example.com', PASSWORD);
   const lines = listingLog(page);
+  const started = () => lines.filter((l) => l.endsWith(': started')).length;
+  const finished = () => lines.length - started();
+
+  // First page load: signing in. signIn returns while this page may still be
+  // listing, and the page keeps running while the next one is fetched, so wait
+  // for it here. Counting from after signIn let its late result be counted
+  // against the next load, which failed on CI's slower dev server.
+  await signIn(page, 'dp25-granted@example.com', PASSWORD);
+  await expect.poll(finished, { timeout: 30000 }).toBe(1);
+  expect(started()).toBe(1);
+
+  // Second page load.
   await openGroup(page, INDEXED, 'User Guides', 'Features');
   await expect(page.getByRole('link', { name: 'Title From The Index' })).toBeVisible();
   await page.waitForTimeout(3000); // a second run would have finished by now
-  expect(lines).toHaveLength(1);
+  expect(started()).toBe(2);
+  expect(finished()).toBe(2);
 });
 
 // The rules, asked directly with each user's own ID token.
