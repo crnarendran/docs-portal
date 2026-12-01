@@ -107,6 +107,9 @@ export function Sidebar({
     let cancelled = false;
     const [, admin, granted]: [string, boolean, string[]] = JSON.parse(authKey);
 
+    // Logged as it starts: a run cancelled part-way has still done its reads, so
+    // this, not the result below, is what the once-per-load test counts.
+    console.log('[Sidebar] protected listing: started');
     loadProtectedLinks(
       {
         unrestricted: admin || granted.includes('*'),

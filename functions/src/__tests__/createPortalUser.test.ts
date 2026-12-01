@@ -9,8 +9,12 @@ jest.mock("firebase-admin", () => {
   const inviteDelete = jest.fn().mockResolvedValue(undefined);
   const inviteDoc = jest.fn(() => ({get: inviteGet, delete: inviteDelete}));
 
+  const configGet = jest.fn();
+  const configDoc = jest.fn(() => ({get: configGet}));
+
   const collection = jest.fn((name: string) => {
     if (name === "portal_invites") return {doc: inviteDoc};
+    if (name === "portal_config") return {doc: configDoc};
     return {doc: portalUserDoc};
   });
 
@@ -27,6 +31,8 @@ jest.mock("firebase-admin", () => {
       inviteDelete,
       inviteDoc,
       collection,
+      configGet,
+      configDoc,
       getUser,
       setCustomUserClaims,
     },
@@ -55,7 +61,21 @@ describe("createPortalUserDocumentAgent", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mocks.inviteGet.mockResolvedValue({exists: false});
+    mocks.configGet.mockResolvedValue({exists: false});
   });
+
+  const configuredAdmins = (adminEmails: unknown) =>
+    mocks.configGet.mockResolvedValue({
+      exists: true,
+      data: () => ({adminEmails}),
+    });
+
+  const expectNoAdmin = () => {
+    expect(mocks.setCustomUserClaims).not.toHaveBeenCalled();
+    expect(mocks.portalUserCreate).toHaveBeenCalledWith(
+      expect.objectContaining({isAdmin: false, accessibleProjects: []})
+    );
+  };
 
   it("defaults to no access when no invite exists", async () => {
     const handler = createPortalUserDocumentAgent();
@@ -107,13 +127,95 @@ describe("createPortalUserDocumentAgent", () => {
     expect(mocks.inviteDelete).toHaveBeenCalledTimes(1);
   });
 
-  it("still hardcodes the owner as global admin without an invite lookup", async () => {
-    const handler = createPortalUserDocumentAgent();
-    await handler(fakeUser("owner_uid", "crnarendran@gmail.com"));
+  it("makes a configured address global admin, skipping invites", async () => {
+    configuredAdmins(["other@example.com", " Boot@Example.com "]);
 
+    const handler = createPortalUserDocumentAgent();
+    await handler(fakeUser("boot_uid", "boot@EXAMPLE.com"));
+
+    expect(mocks.configDoc).toHaveBeenCalledWith("bootstrap");
     expect(mocks.inviteDoc).not.toHaveBeenCalled();
+    expect(mocks.setCustomUserClaims).toHaveBeenCalledWith("boot_uid", {
+      admin: true,
+    });
     expect(mocks.portalUserCreate).toHaveBeenCalledWith(
       expect.objectContaining({isAdmin: true, accessibleProjects: ["*"]})
     );
+  });
+
+  it("bootstraps nobody when nothing is configured (fails closed)", async () => {
+    const handler = createPortalUserDocumentAgent();
+    await handler(fakeUser("uid4", "boot@example.com"));
+
+    expectNoAdmin();
+  });
+
+  it("does not make an unlisted address admin", async () => {
+    configuredAdmins(["boot@example.com"]);
+
+    const handler = createPortalUserDocumentAgent();
+    await handler(fakeUser("uid5", "boot@example.org"));
+
+    expectNoAdmin();
+  });
+
+  it.each([
+    ["a string instead of a list", "boot@example.com"],
+    ["a list of non-strings", [1, null, {email: "boot@example.com"}]],
+    ["no adminEmails field", undefined],
+  ])("fails closed on a malformed setting: %s", async (_name, value) => {
+    configuredAdmins(value);
+
+    const handler = createPortalUserDocumentAgent();
+    await handler(fakeUser("uid6", "boot@example.com"));
+
+    expectNoAdmin();
+  });
+
+  it("never matches an account with no email", async () => {
+    configuredAdmins(["", "   "]);
+
+    const handler = createPortalUserDocumentAgent();
+    await handler({uid: "uid7"});
+
+    expectNoAdmin();
+  });
+
+  it("fails closed, and still honours an invite, if the setting cannot be read", async () => {
+    mocks.configGet.mockRejectedValue(new Error("unavailable"));
+    mocks.inviteGet.mockResolvedValue({
+      exists: true,
+      data: () => ({accessibleProjects: ["keystar"], isAdmin: false}),
+    });
+
+    const handler = createPortalUserDocumentAgent();
+    await handler(fakeUser("uid8", "boot@example.com"));
+
+    expect(mocks.setCustomUserClaims).not.toHaveBeenCalled();
+    expect(mocks.portalUserCreate).toHaveBeenCalledWith(
+      expect.objectContaining({isAdmin: false, accessibleProjects: ["keystar"]})
+    );
+  });
+
+  it("writes no email address to the function log", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const log = jest.requireMock("firebase-functions/logger") as any;
+    configuredAdmins(["boot@example.com"]);
+    mocks.setCustomUserClaims.mockRejectedValueOnce(new Error("nope"));
+    const handler = createPortalUserDocumentAgent();
+    await handler(fakeUser("uid9", "boot@example.com"));
+    await handler(fakeUser("uid10", "boot@example.com"));
+    mocks.configGet.mockResolvedValue({exists: false});
+    mocks.inviteGet.mockResolvedValue({exists: true, data: () => ({})});
+    mocks.inviteDelete.mockRejectedValueOnce(new Error("nope"));
+    await handler(fakeUser("uid11", "invitee@example.com"));
+    await handler(fakeUser("uid12", "invitee@example.com"));
+    mocks.inviteGet.mockRejectedValue(new Error("nope"));
+    await handler(fakeUser("uid13", "invitee@example.com"));
+
+    const lines = JSON.stringify([...log.info.mock.calls, ...log.error.mock.calls]);
+    expect(log.info).toHaveBeenCalled();
+    expect(log.error).toHaveBeenCalled();
+    expect(lines).not.toContain("@example.com");
   });
 });

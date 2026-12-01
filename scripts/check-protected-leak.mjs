@@ -12,6 +12,9 @@
 // Usage: node scripts/check-protected-leak.mjs [out-dir]
 // Exit 0: clean. Exit 1: at least one protected doc's title or a body line
 // was found in the static export — prints every file/doc pair it hit.
+// DP-12b: this log is public, so a hit prints the file, a short hash of the
+// doc's `project/slug` and which sentinel matched, never the matched text or
+// the doc's name (see ./public-log.mjs).
 //
 // The pure logic below (no Firestore, no filesystem) is exported for
 // scripts/check-protected-leak.test.mjs, which runs with Node's built-in
@@ -22,6 +25,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { readdirSync, statSync, readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { shortHash, safeOutPath, describeError } from './public-log.mjs';
 
 // Mirrors src/lib/visibility.ts. Duplicated (not imported) so this script
 // stays a plain, dependency-light Node script runnable in CI without the
@@ -83,6 +87,11 @@ export function buildPublicCorpus(publicDocs) {
 // slug, that's wholly contained in the app's own known UI strings, or that
 // a public doc already legitimately contains (DP-14).
 export function sentinelsFor(data, publicCorpus) {
+  return labelledSentinelsFor(data, publicCorpus).map((s) => s.sentinel);
+}
+
+/** The same sentinels, each with its kind: what a public log may say about it. */
+export function labelledSentinelsFor(data, publicCorpus) {
   const sentinels = [];
   const title = String(data.meta?.title || '').trim();
   if (
@@ -91,7 +100,7 @@ export function sentinelsFor(data, publicCorpus) {
     !KNOWN_UI_STRINGS.includes(title) &&
     !(publicCorpus && publicCorpus.includes(title))
   ) {
-    sentinels.push(title);
+    sentinels.push({ kind: 'title', sentinel: title });
   }
 
   const body = String(data.content || '');
@@ -99,27 +108,26 @@ export function sentinelsFor(data, publicCorpus) {
     .split('\n')
     .map((l) => l.trim())
     .find((l) => l.length >= 24 && !/^#+$/.test(l) && !/^[-=*_`~]+$/.test(l));
-  if (line) sentinels.push(line.slice(0, 200));
+  if (line) sentinels.push({ kind: 'body', sentinel: line.slice(0, 200) });
 
   return sentinels;
 }
 
-// Pure matcher: given sentinel entries ({key, sentinel}) and file entries
-// ({file, text}), returns every (file, key, sentinel) where the sentinel is
-// a literal substring of that file's text.
+// Pure matcher: given sentinel entries ({key, sentinel, kind?}) and file
+// entries ({file, text}), returns every (file, key, sentinel, kind) where the
+// sentinel is a literal substring of that file's text.
 export function findHits(sentinelEntries, fileEntries) {
   const hits = [];
   for (const { file, text } of fileEntries) {
-    for (const { key, sentinel } of sentinelEntries) {
+    for (const { key, sentinel, kind } of sentinelEntries) {
       if (text.includes(sentinel)) {
-        hits.push({ file, key, sentinel });
+        hits.push({ file, key, sentinel, kind });
       }
     }
   }
   return hits;
 }
 
-const OUT_DIR = process.argv[2] || 'out';
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'docs-portal-staging';
 const SCAN_EXTENSIONS = /\.(html|txt|js|json)$/;
 
@@ -136,15 +144,20 @@ function walk(dir) {
   return files;
 }
 
-async function main() {
-  if (!getApps().length) {
-    initializeApp({ projectId: PROJECT_ID });
+/** The check itself. Returns the exit code: 0 clean, 1 leak, 2 could not check. */
+export async function runGuard({ db, outDir, log = console.log, error = console.error }) {
+  try {
+    return await checkForLeaks(db, outDir, log, error);
+  } catch (err) {
+    error(`DP-12: FATAL — ${describeError(err)}`);
+    return 2;
   }
-  const db = getFirestore();
+}
 
-  if (!statSync(OUT_DIR, { throwIfNoEntry: false })) {
-    console.error(`FATAL: ${OUT_DIR}/ does not exist — run the build first.`);
-    process.exit(2);
+async function checkForLeaks(db, outDir, log, error) {
+  if (!statSync(outDir, { throwIfNoEntry: false })) {
+    error('FATAL: the build output directory does not exist — run the build first.');
+    return 2;
   }
 
   const allDocs = [];
@@ -157,23 +170,23 @@ async function main() {
   const publicCorpus = buildPublicCorpus(publicDocs);
 
   const sentinelEntries = [];
-  for (const { col, data } of allDocs) {
+  for (const { data } of allDocs) {
     if (isPublicDoc(data.meta)) continue;
-    const key = `${col}/${data.project || 'sanjeev-ai'}/${data.slug}`;
-    for (const sentinel of sentinelsFor(data, publicCorpus)) {
-      sentinelEntries.push({ key, sentinel });
+    const key = shortHash(`${data.project || 'sanjeev-ai'}/${data.slug}`);
+    for (const { kind, sentinel } of labelledSentinelsFor(data, publicCorpus)) {
+      sentinelEntries.push({ key, kind, sentinel });
     }
   }
 
-  console.log(
+  log(
     `DP-12: checking ${sentinelEntries.length} sentinel(s) from protected docs ` +
-      `(${publicDocs.length} public doc(s) excluded from corpus-collision) against ${OUT_DIR}/ ...`
+      `(${publicDocs.length} public doc(s) excluded from corpus-collision) against the build output ...`
   );
 
   const fileEntries = [];
-  for (const file of walk(OUT_DIR)) {
+  for (const file of walk(outDir)) {
     try {
-      fileEntries.push({ file, text: readFileSync(file, 'utf8') });
+      fileEntries.push({ file: path.relative(outDir, file), text: readFileSync(file, 'utf8') });
     } catch {
       // binary/unreadable — not a leak vector we scan
     }
@@ -182,19 +195,26 @@ async function main() {
   const hits = findHits(sentinelEntries, fileEntries);
 
   if (hits.length > 0) {
-    console.error(
-      `\nDP-12 LEAK DETECTED: ${hits.length} hit(s) of protected-doc content in ${OUT_DIR}/:\n`
-    );
+    error(`\nDP-12 LEAK DETECTED: ${hits.length} hit(s) of protected-doc content in the build output:\n`);
     for (const h of hits.slice(0, 50)) {
-      console.error(`  ${h.file}\n    <- ${h.key}: "${h.sentinel.slice(0, 100)}"`);
+      error(`  ${safeOutPath(h.file)}  doc ${h.key}  matched: ${h.kind}`);
     }
     if (hits.length > 50) {
-      console.error(`  ... and ${hits.length - 50} more`);
+      error(`  ... and ${hits.length - 50} more`);
     }
-    process.exit(1);
+    error('\nA doc is the first 8 hex of sha256("<project>/<slug>"): hash the docs locally to find it.');
+    return 1;
   }
 
-  console.log(`DP-12: OK — no protected-doc sentinel found anywhere in ${OUT_DIR}/.`);
+  log('DP-12: OK — no protected-doc sentinel found anywhere in the build output.');
+  return 0;
+}
+
+async function main() {
+  if (!getApps().length) {
+    initializeApp({ projectId: PROJECT_ID });
+  }
+  process.exitCode = await runGuard({ db: getFirestore(), outDir: process.argv[2] || 'out' });
 }
 
 // Only run the Firestore/filesystem-hitting CLI when invoked directly —
@@ -202,7 +222,7 @@ async function main() {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   main().catch((err) => {
-    console.error('DP-12: FATAL —', err);
+    console.error(`DP-12: FATAL — ${describeError(err)}`);
     process.exit(2);
   });
 }

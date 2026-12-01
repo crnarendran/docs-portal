@@ -54,12 +54,16 @@ export function toSnapshotDoc(data) {
   });
 }
 
-/** One full read of each collection. */
-export async function buildSnapshot(db, projectId, now = new Date()) {
+/**
+ * One full read of each collection. `onDocs` sees each one as read, before
+ * anything is stripped, so a second use of the docs needs no second read.
+ */
+export async function buildSnapshot(db, projectId, { now = new Date(), onDocs } = {}) {
   const collections = {};
   for (const name of COLLECTIONS) {
-    const result = await db.collection(name).get();
-    collections[name] = result.docs.map((d) => toSnapshotDoc(d.data()));
+    const docs = (await db.collection(name).get()).docs.map((d) => d.data());
+    onDocs?.(name, docs);
+    collections[name] = docs.map(toSnapshotDoc);
   }
   return { projectId, createdAt: now.toISOString(), collections };
 }
@@ -81,15 +85,17 @@ export function loadSnapshot(root) {
     if (e.code === 'ENOENT') return null;
     throw e;
   }
+  let parsed;
   try {
-    const parsed = JSON.parse(text);
-    if (!COLLECTIONS.every((name) => Array.isArray(parsed.collections?.[name]))) {
-      throw new Error('a collection is missing');
-    }
-    return parsed;
-  } catch (e) {
-    throw new Error(`unreadable docs snapshot ${file}: ${e.message}`);
+    parsed = JSON.parse(text);
+  } catch {
+    // not the parser's message: it quotes the file, and build logs are public
+    throw new Error(`unreadable docs snapshot ${file}: not valid JSON`);
   }
+  if (!COLLECTIONS.every((name) => Array.isArray(parsed?.collections?.[name]))) {
+    throw new Error(`unreadable docs snapshot ${file}: a collection is missing`);
+  }
+  return parsed;
 }
 
 /**
