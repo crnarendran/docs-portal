@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:leak-guard": "node --test scripts/check-protected-leak.test.mjs scripts/public-log.test.mjs",
-    "test:deploy-check": "node --test scripts/staging-deploy-check.test.mjs scripts/deploy-staging-workflow.test.mjs",
+    "test:deploy-check": "node --test scripts/staging-deploy-check.test.mjs scripts/deploy-staging-workflow.test.mjs scripts/playwright-workflow.test.mjs",
     "test:firestore-settings": "node --test src/lib/firestoreSettings.test.mjs",
     "test:read-cost": "node --test scripts/docs-snapshot.test.mjs scripts/portal-index.test.mjs src/lib/sidebarIndex.test.mjs",
     "pretest:e2e": "npm --prefix functions run build",
