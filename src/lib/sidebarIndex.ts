@@ -1,13 +1,14 @@
 // DP-25 — the signed-in sidebar reads titles, not documents.
 //
-// The sync scripts write one small doc per project, portal_index/{project}:
+// Each deploy writes one small doc per project, portal_index/{project}
+// (DP-25b, scripts/portal-index.mjs):
 //   { project: '<same as the doc id>',
 //     docs: [{ slug, title, section?, category? }, ...] }
 // listing that project's PROTECTED docs in portal_docs. The sidebar reads
 // those instead of downloading every private doc, body and all.
 //
-// A project with no index yet is listed the old way, from portal_docs, so the
-// menu stays complete while the sync scripts are updated one repo at a time.
+// A project with no index (one synced since the last deploy) is listed the old
+// way, from portal_docs, so the menu stays complete.
 //
 // No Firebase import here: the caller supplies the reads (see Sidebar.tsx).
 

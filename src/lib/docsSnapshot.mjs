@@ -54,12 +54,16 @@ export function toSnapshotDoc(data) {
   });
 }
 
-/** One full read of each collection. */
-export async function buildSnapshot(db, projectId, now = new Date()) {
+/**
+ * One full read of each collection. `onDocs` sees each one as read, before
+ * anything is stripped, so a second use of the docs needs no second read.
+ */
+export async function buildSnapshot(db, projectId, { now = new Date(), onDocs } = {}) {
   const collections = {};
   for (const name of COLLECTIONS) {
-    const result = await db.collection(name).get();
-    collections[name] = result.docs.map((d) => toSnapshotDoc(d.data()));
+    const docs = (await db.collection(name).get()).docs.map((d) => d.data());
+    onDocs?.(name, docs);
+    collections[name] = docs.map(toSnapshotDoc);
   }
   return { projectId, createdAt: now.toISOString(), collections };
 }
