@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { Sidebar, type SidebarLink } from './Sidebar';
+import type { AppEntry } from '@/lib/apps';
 
 // Functions can't cross the server/client boundary as props (layout.tsx is a
 // Server Component), so this component owns both the collapse state AND the
@@ -10,11 +11,13 @@ export function AppLayoutClient({
   links,
   devPreviewProjects,
   publicProjects,
+  apps,
   children,
 }: {
   links: SidebarLink[];
   devPreviewProjects: string[];
   publicProjects: string[];
+  apps: AppEntry[];
   children: React.ReactNode;
 }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -67,6 +70,7 @@ export function AppLayoutClient({
             links={links}
             devPreviewProjects={devPreviewProjects}
             publicProjects={publicProjects}
+            apps={apps}
             isCollapsed={isCollapsed}
             onToggle={toggleSidebar}
           />

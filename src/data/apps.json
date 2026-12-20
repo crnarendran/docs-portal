@@ -1,0 +1,97 @@
+{
+  "apps": [
+    {
+      "id": "mission-control",
+      "title": "Mission Control",
+      "project": "swarm-ops",
+      "url": "https://swarm-ops.web.app",
+      "stagingUrl": "https://swarm-ops-staging.web.app",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3\"/></svg>",
+      "accent": "#059669",
+      "audience": "internal",
+      "switcher": true
+    },
+    {
+      "id": "docs-portal",
+      "title": "Docs Portal",
+      "project": "swarm-ops",
+      "url": "https://docs-portal-prod.web.app",
+      "stagingUrl": "https://docs-portal-staging.web.app",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 6c-2-1.6-5-2-8-1.5v14c3-.5 6-.1 8 1.5 2-1.6 5-2 8-1.5v-14c-3-.5-6-.1-8 1.5z\"/><path d=\"M12 6v14\"/></svg>",
+      "accent": "#8b5cf6",
+      "audience": "internal"
+    },
+    {
+      "id": "jlg-dashboard",
+      "title": "Jasritha Learning Graph",
+      "project": "jlg",
+      "url": "https://jlg.narensportal.com",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"5\" cy=\"18\" r=\"2\"/><circle cx=\"12\" cy=\"6\" r=\"2\"/><circle cx=\"19\" cy=\"14\" r=\"2\"/><path d=\"M6.2 16.4 10.8 7.6M13.6 7.2l4.2 5.4M7 18h10l1.2-2.4\"/></svg>",
+      "accent": "#6366f1",
+      "audience": "internal"
+    },
+    {
+      "id": "dhanavardhana",
+      "title": "Dhana-Vardhana",
+      "project": "dhanavardhana",
+      "url": "https://dv.narensportal.com",
+      "stagingUrl": "https://dv-staging.narensportal.com",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/></svg>",
+      "accent": "#0d9488",
+      "audience": "internal"
+    },
+    {
+      "id": "sanjeev-ai",
+      "title": "Sanjeev AI",
+      "project": "sanjeev-ai",
+      "url": "https://sanjeev.narensportal.com",
+      "stagingUrl": "https://sanjeev-staging.narensportal.com",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M3 8l3.5-4.5 3.2 1.1L6.2 9M10.2 5.1l3.2 1.1-3.5 4.4M14.2 6.6l3.6 1.2\"/><path d=\"M10 12.5v4.5l4-2.25z\" fill=\"currentColor\"/></svg>",
+      "accent": "#6366f1",
+      "audience": "consumer"
+    },
+    {
+      "id": "pattarai-meals",
+      "title": "Pattarai Meals",
+      "project": "pattarai",
+      "url": "https://pattarai.narensportal.com/meals",
+      "stagingUrl": "https://pattarai-staging.narensportal.com/meals",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 12h18c0 4.5-4 8-9 8s-9-3.5-9-8z\"/><path d=\"M9 3c-1.5 2 1.5 3.5 0 5.5\"/><path d=\"M15 3c-1.5 2 1.5 3.5 0 5.5\"/></svg>",
+      "accent": "#b45f12",
+      "audience": "internal",
+      "switcher": true
+    },
+    {
+      "id": "pattarai-frills",
+      "title": "Festoon Frills",
+      "project": "pattarai",
+      "url": "https://pattarai.narensportal.com/frills",
+      "stagingUrl": "https://pattarai-staging.narensportal.com/frills",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"2.4\"/><circle cx=\"12\" cy=\"6\" r=\"3\"/><circle cx=\"17.7\" cy=\"10.1\" r=\"3\"/><circle cx=\"15.5\" cy=\"16.9\" r=\"3\"/><circle cx=\"8.5\" cy=\"16.9\" r=\"3\"/><circle cx=\"6.3\" cy=\"10.1\" r=\"3\"/></svg>",
+      "accent": "#c14677",
+      "audience": "internal",
+      "switcher": true
+    },
+    {
+      "id": "pattarai-nidhi",
+      "title": "Pattarai Nidhi",
+      "project": "pattarai",
+      "url": "https://pattarai.narensportal.com/nidhi",
+      "stagingUrl": "https://pattarai-staging.narensportal.com/nidhi",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><ellipse cx=\"12\" cy=\"6\" rx=\"7.5\" ry=\"3\"/><path d=\"M4.5 6v4c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6\"/><path d=\"M4.5 10v4c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-4\"/><path d=\"M4.5 14v4c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-4\"/></svg>",
+      "accent": "#2f7fc8",
+      "audience": "internal",
+      "switcher": true
+    },
+    {
+      "id": "shuddhi-moolam",
+      "title": "Shuddhi-Moolam",
+      "project": "shuddhi-moolam",
+      "url": "https://sai-shuddhi-moolam.web.app",
+      "stagingUrl": "https://sai-shuddhi-moolam-staging.web.app",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 3h12l4 6-10 13L2 9z\"/><path d=\"M11 3 8 9l4 13 4-13-3-6\"/><path d=\"M2 9h20\"/></svg>",
+      "accent": "#0284c7",
+      "audience": "consumer"
+    }
+  ]
+}
