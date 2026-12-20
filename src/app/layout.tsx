@@ -20,6 +20,7 @@ export const metadata: Metadata = {
 import { AuthProvider } from "@/context/AuthContext";
 import { getAllDocs, getDevPreviewProjects } from "@/lib/mdx";
 import { isPublicDoc } from "@/lib/visibility";
+import { loadApps } from "@/lib/loadApps.mjs";
 
 import { AppLayoutClient } from "@/components/AppLayoutClient";
 
@@ -48,6 +49,9 @@ export default async function RootLayout({
   // same protected-doc fetch DP-11 already does — the project list gets the
   // same treatment as the doc links themselves, not a build-time shortcut.
   const publicProjects = [...new Set(publicDocs.map(d => d.project))].sort();
+  // APP-3: the app registry as fetched once for this build (never per page).
+  // It is public, so it may be baked into the static pages.
+  const apps = loadApps(/*turbopackIgnore: true*/ process.cwd());
 
   return (
     <html
@@ -60,6 +64,7 @@ export default async function RootLayout({
             links={sidebarLinks}
             devPreviewProjects={devPreviewProjects}
             publicProjects={publicProjects}
+            apps={apps}
           >
             {children}
           </AppLayoutClient>

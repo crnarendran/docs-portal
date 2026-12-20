@@ -26,6 +26,8 @@ import { readdirSync, statSync, readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { shortHash, safeOutPath, describeError } from './public-log.mjs';
+import { registryStrings } from '../src/lib/appRegistry.mjs';
+import { loadApps } from '../src/lib/loadApps.mjs';
 
 // Mirrors src/lib/visibility.ts. Duplicated (not imported) so this script
 // stays a plain, dependency-light Node script runnable in CI without the
@@ -145,16 +147,16 @@ function walk(dir) {
 }
 
 /** The check itself. Returns the exit code: 0 clean, 1 leak, 2 could not check. */
-export async function runGuard({ db, outDir, log = console.log, error = console.error }) {
+export async function runGuard({ db, outDir, uiStrings = [], log = console.log, error = console.error }) {
   try {
-    return await checkForLeaks(db, outDir, log, error);
+    return await checkForLeaks(db, outDir, uiStrings, log, error);
   } catch (err) {
     error(`DP-12: FATAL — ${describeError(err)}`);
     return 2;
   }
 }
 
-async function checkForLeaks(db, outDir, log, error) {
+async function checkForLeaks(db, outDir, uiStrings, log, error) {
   if (!statSync(outDir, { throwIfNoEntry: false })) {
     error('FATAL: the build output directory does not exist — run the build first.');
     return 2;
@@ -167,7 +169,9 @@ async function checkForLeaks(db, outDir, log, error) {
   }
 
   const publicDocs = allDocs.filter(({ data }) => isPublicDoc(data.meta)).map(({ data }) => data);
-  const publicCorpus = buildPublicCorpus(publicDocs);
+  // APP-3: the app switcher's names come from a public registry, so they
+  // explain a title the same way a public doc does. Titles only, as below.
+  const publicCorpus = buildPublicCorpus(publicDocs) + uiStrings.join(UI_STRING_SEP) + UI_STRING_SEP;
 
   const sentinelEntries = [];
   for (const { data } of allDocs) {
@@ -214,7 +218,11 @@ async function main() {
   if (!getApps().length) {
     initializeApp({ projectId: PROJECT_ID });
   }
-  process.exitCode = await runGuard({ db: getFirestore(), outDir: process.argv[2] || 'out' });
+  process.exitCode = await runGuard({
+    db: getFirestore(),
+    outDir: process.argv[2] || 'out',
+    uiStrings: registryStrings(loadApps(process.cwd())), // the copy this build used
+  });
 }
 
 // Only run the Firestore/filesystem-hitting CLI when invoked directly —

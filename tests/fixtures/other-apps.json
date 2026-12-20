@@ -1,0 +1,32 @@
+{
+  "apps": [
+    {
+      "id": "beta-board",
+      "title": "Beta Board",
+      "project": "beta-works",
+      "url": "https://beta-board.example.com",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\"/></svg>",
+      "accent": "#2563eb",
+      "audience": "internal"
+    },
+    {
+      "id": "alpha-notes",
+      "title": "Alpha Notes",
+      "project": "alpha-labs",
+      "url": "https://alpha-notes.example.com",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M4 6h16M4 12h16M4 18h10\"/></svg>",
+      "accent": "#d97706",
+      "audience": "internal",
+      "switcher": true
+    },
+    {
+      "id": "alpha-desk",
+      "title": "Alpha Desk",
+      "project": "alpha-labs",
+      "url": "https://alpha-desk.example.com",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"8\"/></svg>",
+      "accent": "#dc2626",
+      "audience": "internal"
+    }
+  ]
+}

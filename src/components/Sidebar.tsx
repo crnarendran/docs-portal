@@ -8,6 +8,8 @@ import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/firebase';
 import { isPublicDoc } from '@/lib/visibility';
 import { loadProtectedLinks, sidebarAuthKey, type DocFilter, type IndexReaders } from '@/lib/sidebarIndex';
+import { AppSwitcher } from '@/components/AppSwitcher';
+import type { AppEntry } from '@/lib/apps';
 
 export interface SidebarLink {
   slug: string;
@@ -59,12 +61,14 @@ export function Sidebar({
   links = [],
   devPreviewProjects = [],
   publicProjects = [],
+  apps = [],
   isCollapsed = false,
   onToggle,
 }: {
   links?: SidebarLink[];
   devPreviewProjects?: string[];
   publicProjects?: string[];
+  apps?: AppEntry[];
   isCollapsed?: boolean;
   onToggle?: () => void;
 }) {
@@ -233,7 +237,8 @@ export function Sidebar({
         <span className="text-xs text-gray-400 truncate">
           {currentProject} · {currentEnv === 'dev' ? 'Dev' : 'Staging'}
         </span>
-        <div className="ml-auto shrink-0">
+        <div className="ml-auto shrink-0 flex items-center gap-2">
+          <AppSwitcher apps={apps} variant="bar" />
           {user ? (
             <span className="text-xs text-gray-400 truncate max-w-[160px] inline-block align-middle">
               {user.email}
@@ -307,6 +312,7 @@ export function Sidebar({
             </svg>
           </button>
         </div>
+        <AppSwitcher apps={apps} variant="panel" />
         <div className="flex gap-2">
             <select
             ref={selectRef}

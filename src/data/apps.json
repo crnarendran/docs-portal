@@ -1,0 +1,25 @@
+{
+  "apps": [
+    {
+      "id": "mission-control",
+      "title": "Mission Control",
+      "project": "swarm-ops",
+      "url": "https://swarm-ops.web.app",
+      "stagingUrl": "https://swarm-ops-staging.web.app",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3\"/></svg>",
+      "accent": "#059669",
+      "audience": "internal",
+      "switcher": true
+    },
+    {
+      "id": "docs-portal",
+      "title": "Docs Portal",
+      "project": "swarm-ops",
+      "url": "https://docs-portal-prod.web.app",
+      "stagingUrl": "https://docs-portal-staging.web.app",
+      "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 6c-2-1.6-5-2-8-1.5v14c3-.5 6-.1 8 1.5 2-1.6 5-2 8-1.5v-14c-3-.5-6-.1-8 1.5z\"/><path d=\"M12 6v14\"/></svg>",
+      "accent": "#8b5cf6",
+      "audience": "internal"
+    }
+  ]
+}

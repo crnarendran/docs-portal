@@ -10,6 +10,9 @@ interface AuthContextType {
   loading: boolean;
   isAdmin: boolean;
   accessibleProjects: string[];
+  // APP-3: who sees other projects' apps in the switcher. Marked on the
+  // person's own portal_users doc (only an admin can write it); admins count.
+  isHousehold: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -19,6 +22,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   isAdmin: false,
   accessibleProjects: [],
+  isHousehold: false,
   login: async () => {},
   logout: async () => {},
 });
@@ -28,6 +32,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [accessibleProjects, setAccessibleProjects] = useState<string[]>([]);
+  const [isHousehold, setIsHousehold] = useState(false);
 
   useEffect(() => {
     let unsubscribeDoc: (() => void) | null = null;
@@ -40,6 +45,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       setLoading(true);
       setUser(user);
+      setIsHousehold(false); // until this account's own doc says so
 
       if (!user) {
         console.log(`[AUTH] User is null`);
@@ -63,10 +69,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             console.log(`[AUTH] docSnap exists. data:`, data);
             setIsAdmin(!!data.isAdmin);
             setAccessibleProjects(data.accessibleProjects || []);
+            setIsHousehold(!!data.isAdmin || data.household === true);
           } else {
             console.log(`[AUTH] docSnap DOES NOT EXIST for ${user.uid}`);
             setIsAdmin(false);
             setAccessibleProjects([]);
+            setIsHousehold(false);
           }
           setLoading(false);
         },
@@ -74,6 +82,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           console.error("[AUTH] Error getting user metadata", e.message || e);
           setIsAdmin(false);
           setAccessibleProjects([]);
+          setIsHousehold(false);
           setLoading(false);
         }
       );
@@ -95,7 +104,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, isAdmin, accessibleProjects, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, isAdmin, accessibleProjects, isHousehold, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

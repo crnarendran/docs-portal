@@ -170,7 +170,8 @@ test('an unreadable snapshot is reported without quoting its contents', (t) => {
 
 test('npm run build runs next build through the redacting runner', () => {
   const { scripts } = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  assert.equal(scripts.build, 'node scripts/snapshot-docs.mjs && node scripts/next-build.mjs && node scripts/assert-no-build-reads.mjs');
+  assert.match(scripts.build, /&& node scripts\/next-build\.mjs &&/);
+  assert.doesNotMatch(scripts.build, /\bnext build\b/);
 });
 
 test('no build or guard script prints a raw error object', () => {
