@@ -1,21 +1,40 @@
 import { test, expect, type Page } from '@playwright/test';
 import { getFirestore } from 'firebase-admin/firestore';
 import { ensureUser, signIn } from './support/auth';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import committed from '../src/data/apps.json';
+import others from './fixtures/other-apps.json';
 
-// APP-3: the app switcher in the side panel and the collapsed top bar. `next
-// dev` has no fetched copy, so it shows the committed registry (src/data).
+// APP-3: the app switcher in the side panel and the collapsed top bar. The
+// committed registry (src/data) holds only this project's two apps, so the
+// household view needs other projects: made-up ones from tests/fixtures are
+// put where the build puts the fetched copy (.cache/apps.json, which the
+// layout reads first) for this file's tests, and the previous copy, if any,
+// is put back after.
 const PASSWORD = 'password123';
-const OTHERS = committed.apps.filter((a) => a.project !== 'swarm-ops');
+const FETCHED = path.join(process.cwd(), '.cache', 'apps.json');
+const ALL = [...committed.apps, ...others.apps];
+const OTHERS = others.apps;
 const withoutMenu = OTHERS.find((a) => !(a as { switcher?: boolean }).switcher)!;
 const withMenu = OTHERS.find((a) => (a as { switcher?: boolean }).switcher)!;
+let previous: string | null = null;
 
 test.beforeAll(async () => {
+  previous = existsSync(FETCHED) ? readFileSync(FETCHED, 'utf8') : null;
+  mkdirSync(path.dirname(FETCHED), { recursive: true });
+  writeFileSync(FETCHED, JSON.stringify({ apps: ALL }));
+
   await ensureUser('app3_member', 'app3-member@example.com', PASSWORD, []);
   await getFirestore().collection('portal_users').doc('app3_member').update({ household: true });
   await ensureUser('app3_reader', 'app3-reader@example.com', PASSWORD, ['*']);
   await ensureUser('app3_admin', 'app3-admin@example.com', PASSWORD, []);
   await getFirestore().collection('portal_users').doc('app3_admin').update({ isAdmin: true });
+});
+
+test.afterAll(() => {
+  if (previous === null) rmSync(FETCHED, { force: true });
+  else writeFileSync(FETCHED, previous);
 });
 
 const button = (page: Page) => page.getByRole('button', { name: 'Switch app' });
@@ -52,10 +71,9 @@ for (const [who, email] of [
   test(`${who} sees every project, this one first`, async ({ page }) => {
     await signIn(page, email, PASSWORD);
     await open(page);
-    await expect(panel(page).getByRole('link')).toHaveCount(committed.apps.length - 1);
+    await expect(panel(page).getByRole('link')).toHaveCount(ALL.length - 1);
     const headings = await projects(page);
-    expect(headings[0]).toBe('Swarm Ops');
-    expect(headings.slice(1)).toEqual([...headings.slice(1)].sort((a, b) => a.localeCompare(b)));
+    expect(headings).toEqual(['Swarm Ops', 'Alpha Labs', 'Beta Works']);
   });
 }
 

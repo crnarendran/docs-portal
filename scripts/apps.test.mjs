@@ -67,6 +67,13 @@ test('the committed copy is valid and holds no email address', () => {
   assert.doesNotMatch(text, /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
 });
 
+// The repo is public: the fallback names only Swarm Ops' own two apps. Every
+// other project's apps come from the registry fetched at build time.
+test('the committed copy holds only the two swarm-ops apps', () => {
+  const apps = parseRegistry(readFileSync(path.join(ROOT, 'src', 'data', 'apps.json'), 'utf8'));
+  assert.deepEqual(apps.map((a) => [a.id, a.project]), [['mission-control', 'swarm-ops'], ['docs-portal', 'swarm-ops']]);
+});
+
 test("the favicon is this app's registry icon, in its accent", () => {
   const me = parseRegistry(readFileSync(path.join(ROOT, 'src', 'data', 'apps.json'), 'utf8')).find((a) => a.id === 'docs-portal');
   const favicon = readFileSync(path.join(ROOT, 'src', 'app', 'icon.svg'), 'utf8').trim();
